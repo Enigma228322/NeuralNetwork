@@ -1,7 +1,10 @@
 #pragma once
 
-#include "NetMatr.h"
 #include "Layer.h"
+#include "NetMatr.h"
+
+#include <string>
+#include <vector>
 
 class INeuralNet
 {

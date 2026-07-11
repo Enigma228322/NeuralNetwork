@@ -3,7 +3,6 @@
 #include <vector>
 #include <string>
 #include <cstdlib>
-#include <time.h> 
 #include <cmath>
 
 class NetMatr
@@ -83,7 +82,7 @@ public:
 				// dividing num to 1000, because 
 				// if we need decimal numbers in range 0 - 1, we can divide big nums
 				// for example 0,246 we should divide 246/1000
-				matr[i][j] = (double(rand()) / RAND_MAX);
+				matr[i][j] = static_cast<double>(std::rand()) / RAND_MAX;
 				matr[i][j] *= ((i + j) % 2 == 0) ? -1 : 1;
 			}
 		}
@@ -228,14 +227,14 @@ public:
 		}
 		return temp;
 	}
-	std::vector <double> operator*(std::vector <double> &other)
+	std::vector<double> operator*(const std::vector<double> &other) const
 	{
-		std::vector <double> v(n, 0);
+		std::vector<double> v(n, 0);
 		for (int i = 0; i < n; i++)
 		{
-			for (int j = 0; j < other.size(); j++)
+			for (int j = 0; j < m; j++)
 			{
-				v[i] += matr[i][j] * other[j]; // fixing here
+				v[i] += matr[i][j] * other[j];
 			}
 		}
 		return v;
@@ -260,16 +259,14 @@ public:
 		matr[i][j] = value;
 	}
 	// Getting elements from matrix
-	double GetEl(int i, int j)
+	double GetEl(int i, int j) const
 	{
-		try
+		if (i < 0 || j < 0 || i >= n || j >= m)
 		{
-			return matr[i][j];
+			std::cerr << "Index out of matrix range\n";
+			return 0.0;
 		}
-		catch(...)
-		{
-			std::cout << "You getted passed out of array range";
-		}
+		return matr[i][j];
 	}
 	// Show matrix
 	void Show()
@@ -277,7 +274,7 @@ public:
 		// Check emptiness of matr
 		if (matr.empty())
 		{
-			std::cout << "Ìàññèâ ïóñò!\n";
+			std::cout << "ÐœÐ°ÑÑÐ¸Ð² Ð¿ÑƒÑÑ‚!\n";
 			return;
 		}
 		// matr output

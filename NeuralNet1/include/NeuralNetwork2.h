@@ -24,7 +24,7 @@ private:
 	// Activation functions
 	double Sigmoid(double x)
 	{
-		return 1 / (1 + exp(-x));
+		return 1.0 / (1.0 + std::exp(-x));
 	}
 	// Activation func. returns layer
 	std::vector <double> Activation_F(std::vector <double> layer) override
@@ -215,7 +215,7 @@ public:
 	int queryMode = 0;
 
 	// Quering out neural network
-	void Query(std::string filename) override
+	void Query(std::string /*filename*/) override
 	{
 		layer[0] = inputs[queryMode];
 		// Calculating hidden layer
