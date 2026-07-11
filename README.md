@@ -24,7 +24,7 @@ The sigmoid activation function maps values to the range (0, 1).
 
 ### Training (backpropagation)
 
-When training is enabled in `src/main.cpp`, the network:
+When training is enabled in `src/main.cc`, the network:
 
 1. Runs forward pass for one training example.
 2. Computes output error: `target - output`.
@@ -43,11 +43,14 @@ In query mode (default), the network loads saved weights, runs forward pass for 
 NeuralNet1/
 ├── include/
 │   ├── neural_net.h        # Abstract interface for neural networks
-│   ├── neural_network.h    # Main implementation (forward pass, backprop, I/O)
-│   ├── layer.h             # Layer vector with element-wise operations
-│   └── net_matrix.h        # Matrix class (multiply, transpose, random init)
+│   ├── neural_network.h    # Neural network class declarations
+│   ├── layer.h             # Layer class declarations
+│   └── net_matrix.h        # Matrix class declarations
 ├── src/
-│   └── main.cpp            # Entry point: load data, train or query
+│   ├── main.cc             # Entry point: load data, train or query
+│   ├── layer.cc            # Layer implementations
+│   ├── net_matrix.cc       # Matrix implementations
+│   └── neural_network.cc   # Neural network implementations
 ├── Makefile                # Build with clang++
 ├── Nodes.txt               # Layer sizes (input ... hidden ... output)
 ├── input_layer.txt         # Training/query inputs
@@ -107,7 +110,8 @@ make
 Or build manually:
 
 ```bash
-clang++ -std=c++17 -Wall -Wextra -O2 -Iinclude -o neuralnet src/main.cpp
+clang++ -std=c++17 -Wall -Wextra -O2 -Iinclude -o neuralnet \
+  src/main.cc src/layer.cc src/net_matrix.cc src/neural_network.cc
 ```
 
 Clean build artifacts:
@@ -120,7 +124,7 @@ Run from the `NeuralNet1/` directory so relative paths to data files resolve cor
 
 ## Train vs Query
 
-In `src/main.cpp`, set the `train` flag:
+In `src/main.cc`, set the `train` flag:
 
 ```cpp
 const bool train = false;  // query mode (default)
