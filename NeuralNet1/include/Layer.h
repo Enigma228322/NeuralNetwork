@@ -1,75 +1,70 @@
-#pragma once
+#ifndef NEURALNETWORK_LAYER_H_
+#define NEURALNETWORK_LAYER_H_
+
 #include <vector>
 
-struct Layer
-{
-	Layer() {}
-	Layer(int size_)
-	{
-		size = size_;
-	}
+class Layer {
+ public:
+  Layer() = default;
 
-	Layer(int size_,const std::vector <double> &values_)
-	{
-		size = size_;
-		values = values_;
-	}
-	void operator=(const Layer &other)
-	{
-		size = other.size;
-		values.resize(size);
-		for (int i = 0; i < size; i++)
-		{
-			values[i] = other.values[i];
-		}
-	}
+  explicit Layer(int size) : size_(size) {}
 
-	Layer operator-(const Layer &other)
-	{
-		std::vector <double> v(size);
-		for (int i = 0; i < size; i++)
-		{
-			v[i] = values[i] - other.values[i];
-		}
-		return Layer(size, v);
-	}
-	Layer operator-(double other)
-	{
-		std::vector <double> v(size);
-		for (int i = 0; i < size; i++)
-		{
-			v[i] = values[i] - other;
-		}
-		return Layer(size, v);
-	}
-	double operator*(const Layer &other)
-	{
-		double sum = 0;
-		for (int i = 0; i < size; i++)
-		{
-			sum += values[i] * other.values[i];
-		}
-		return sum;
-	}
-	Layer operator*(double val)
-	{
-		std::vector <double> v(size);
-		for (int i = 0; i < size; i++)
-		{
-			v[i] = values[i] * val;
-		}
-		return Layer(size, v);
-	}
-	double Sum()
-	{
-		double sum = 0;
-		for (int i = 0; i < size; i++)
-		{
-			sum += values[i];
-		}
-		return sum;
-	}
+  Layer(int size, const std::vector<double>& values)
+      : values_(values), size_(size) {}
 
-	std::vector <double> values;
-	int size;
+  Layer(const Layer& other) : values_(other.values_), size_(other.size_) {}
+
+  Layer& operator=(const Layer& other) {
+    size_ = other.size_;
+    values_.resize(size_);
+    for (int i = 0; i < size_; ++i) {
+      values_[i] = other.values_[i];
+    }
+    return *this;
+  }
+
+  Layer operator-(const Layer& other) const {
+    std::vector<double> result(size_);
+    for (int i = 0; i < size_; ++i) {
+      result[i] = values_[i] - other.values_[i];
+    }
+    return Layer(size_, result);
+  }
+
+  Layer operator-(double value) const {
+    std::vector<double> result(size_);
+    for (int i = 0; i < size_; ++i) {
+      result[i] = values_[i] - value;
+    }
+    return Layer(size_, result);
+  }
+
+  double operator*(const Layer& other) const {
+    double sum = 0.0;
+    for (int i = 0; i < size_; ++i) {
+      sum += values_[i] * other.values_[i];
+    }
+    return sum;
+  }
+
+  Layer operator*(double value) const {
+    std::vector<double> result(size_);
+    for (int i = 0; i < size_; ++i) {
+      result[i] = values_[i] * value;
+    }
+    return Layer(size_, result);
+  }
+
+  double sum() const {
+    double total = 0.0;
+    for (int i = 0; i < size_; ++i) {
+      total += values_[i];
+    }
+    return total;
+  }
+
+  std::vector<double> values_;
+  int size_ = 0;
 };
+
+#endif  // NEURALNETWORK_LAYER_H_

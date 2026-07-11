@@ -2,7 +2,7 @@
 
 Course work (4th semester). A feedforward neural network that approximates solutions to simple differential equations. Scientific director: Kasatkin A.A.
 
-The project is a C++ implementation built with **clang** and **C++17**. All network configuration and data are read from text files in the `NeuralNet1/` directory.
+The project is a C++ implementation built with **clang** and **C++17**, following the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html). All network configuration and data are read from text files in the `NeuralNet1/` directory.
 
 ## How It Works
 
@@ -14,7 +14,7 @@ The network is a fully connected multilayer perceptron:
 2. **Hidden layers** — optional; count and size are defined in `Nodes.txt`.
 3. **Output layer** — target values the network should predict.
 
-Each layer is a vector of neuron activations. Connections between adjacent layers are stored as weight matrices (`NetMatr`). Forward propagation:
+Each layer is a vector of neuron activations. Connections between adjacent layers are stored as weight matrices (`NetMatrix`). Forward propagation:
 
 ```
 next_layer = sigmoid(weights * current_layer)
@@ -24,14 +24,14 @@ The sigmoid activation function maps values to the range (0, 1).
 
 ### Training (backpropagation)
 
-When training is enabled in `src/Source.cpp`, the network:
+When training is enabled in `src/main.cpp`, the network:
 
 1. Runs forward pass for one training example.
 2. Computes output error: `target - output`.
 3. Propagates errors backward through hidden layers.
 4. Updates weights with gradient descent: `weights -= learning_rate * gradient`.
 
-The learning rate is set via `SetLearnCoef()`.
+The learning rate is set via `set_learn_coef()`.
 
 ### Inference (query mode)
 
@@ -42,12 +42,12 @@ In query mode (default), the network loads saved weights, runs forward pass for 
 ```
 NeuralNet1/
 ├── include/
-│   ├── INeuralNet.h        # Abstract interface for neural networks
-│   ├── NeuralNetwork2.h    # Main implementation (forward pass, backprop, I/O)
-│   ├── Layer.h             # Layer vector with element-wise operations
-│   └── NetMatr.h           # Matrix class (multiply, transpose, random init)
+│   ├── neural_net.h        # Abstract interface for neural networks
+│   ├── neural_network.h    # Main implementation (forward pass, backprop, I/O)
+│   ├── layer.h             # Layer vector with element-wise operations
+│   └── net_matrix.h        # Matrix class (multiply, transpose, random init)
 ├── src/
-│   └── Source.cpp          # Entry point: load data, train or query
+│   └── main.cpp            # Entry point: load data, train or query
 ├── Makefile                # Build with clang++
 ├── Nodes.txt               # Layer sizes (input ... hidden ... output)
 ├── input_layer.txt         # Training/query inputs
@@ -92,7 +92,7 @@ One target value per line for each training example (size = output layer size). 
 
 ### `weights.txt`
 
-Weight matrices between layers, row by row. Each row contains `MSize()` values; matrices are separated by blank lines. Loaded with `SyncWeights()`; saved with `SaveWeights()` after training.
+Weight matrices between layers, row by row. Each row contains `num_cols()` values; matrices are separated by blank lines. Loaded with `sync_weights()`; saved with `save_weights()` after training.
 
 ## Build and Run
 
@@ -107,7 +107,7 @@ make
 Or build manually:
 
 ```bash
-clang++ -std=c++17 -Wall -Wextra -O2 -Iinclude -o neuralnet src/Source.cpp
+clang++ -std=c++17 -Wall -Wextra -O2 -Iinclude -o neuralnet src/main.cpp
 ```
 
 Clean build artifacts:
@@ -120,26 +120,37 @@ Run from the `NeuralNet1/` directory so relative paths to data files resolve cor
 
 ## Train vs Query
 
-In `src/Source.cpp`, set the `train` flag:
+In `src/main.cpp`, set the `train` flag:
 
 ```cpp
-bool train = false;  // query mode (default)
-bool train = true;   // train for 1000 iterations, then save weights
+const bool train = false;  // query mode (default)
+const bool train = true;   // train for 1000 iterations, then save weights
 ```
 
 - **`train = false`** — load weights from `weights.txt`, run inference on all inputs, print and save output.
 - **`train = true`** — run 1000 training steps cycling through examples, then overwrite `weights.txt`.
 
-Adjust `SetLearnCoef(2)` and the training loop count as needed.
+Adjust `set_learn_coef(2.0)` and the training loop count as needed.
 
 ## Class Overview
 
 | Class | Role |
 |-------|------|
-| `INeuralNet` | Virtual interface: weights init, input/target loading, query |
-| `NeuralNetwork2` | Concrete network: sigmoid, backprop, file I/O |
+| `NeuralNet` | Virtual interface: weights init, input/target loading, query |
+| `NeuralNetwork` | Concrete network: sigmoid, backprop, file I/O |
 | `Layer` | Neuron values with `+`, `-`, `*` operations for training math |
-| `NetMatr` | Dense matrix: random init, multiply, transpose, element access |
+| `NetMatrix` | Dense matrix: random init, multiply, transpose, element access |
+
+## Code Style
+
+The codebase follows Google C++ conventions:
+
+- 2-space indentation, 80-column-friendly formatting
+- `snake_case` for functions and variables, `PascalCase` for types
+- Trailing underscore for member variables (`learn_coef_`, `query_mode_`)
+- `constexpr` constants instead of macros
+- Include guards (`#ifndef` / `#define`) in headers
+- `const` correctness and explicit constructors where appropriate
 
 ## Example Workflow
 
