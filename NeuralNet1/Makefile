@@ -1,7 +1,7 @@
 CXX = clang++
 CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -Iinclude
 TARGET = neuralnet
-SRC = src/Source.cpp
+SRC = src/main.cpp
 
 .PHONY: all clean run
 
