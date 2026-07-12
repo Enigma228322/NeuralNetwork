@@ -2,7 +2,7 @@
 
 Course work (4th semester). A feedforward neural network that approximates solutions to simple differential equations. Scientific director: Kasatkin A.A.
 
-The project is a C++ implementation built with **clang** and **C++17**, following the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html). All network configuration and data are read from text files in the `NeuralNet1/` directory.
+The project is a C++ implementation built with **clang** and **C++17**, following the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html). Network configuration and training data are read from text files in the repository root.
 
 ## How It Works
 
@@ -35,12 +35,12 @@ The learning rate is set via `set_learn_coef()`.
 
 ### Inference (query mode)
 
-In query mode (default), the network loads saved weights, runs forward pass for each input example, prints results to the console, and writes the last output to `output_layer.txt`.
+In query mode (default), the network loads saved weights, runs forward pass for each input example, prints results to the console, and writes the last result to `output_layer.txt`.
 
 ## Project Structure
 
 ```
-NeuralNet1/
+.
 ├── include/
 │   ├── neural_net.h        # Abstract interface for neural networks
 │   ├── neural_network.h    # Neural network class declarations
@@ -101,13 +101,20 @@ Weight matrices between layers, row by row. Each row contains `num_cols()` value
 
 Requirements: **clang** with C++17 support (macOS Xcode CLI tools or LLVM).
 
+From the repository root:
+
 ```bash
-cd NeuralNet1
 make
 ./neuralnet
 ```
 
-Or build manually:
+Or run in one step:
+
+```bash
+make run
+```
+
+Manual build:
 
 ```bash
 clang++ -std=c++17 -Wall -Wextra -O2 -Iinclude -o neuralnet \
@@ -120,15 +127,15 @@ Clean build artifacts:
 make clean
 ```
 
-Run from the `NeuralNet1/` directory so relative paths to data files resolve correctly.
+Run the binary from the repository root so relative paths to data files resolve correctly.
 
 ## Train vs Query
 
-In `src/main.cc`, set the `train` flag:
+In `src/main.cc`, toggle the `train` flag:
 
 ```cpp
 const bool train = false;  // query mode (default)
-const bool train = true;   // train for 1000 iterations, then save weights
+// const bool train = true;  // train for 1000 iterations, then save weights
 ```
 
 - **`train = false`** — load weights from `weights.txt`, run inference on all inputs, print and save output.
@@ -154,11 +161,12 @@ The codebase follows Google C++ conventions:
 - Trailing underscore for member variables (`learn_coef_`, `query_mode_`)
 - `constexpr` constants instead of macros
 - Include guards (`#ifndef` / `#define`) in headers
+- Declarations in `include/`, implementations in `src/`
 - `const` correctness and explicit constructors where appropriate
 
 ## Example Workflow
 
 1. Edit `Nodes.txt` to define network topology.
 2. Prepare `input_layer.txt` and `targets.txt` with matching example counts.
-3. Set `train = true`, run `./neuralnet` to train and save weights.
+3. Set `train = true` in `src/main.cc`, run `make run` to train and save weights.
 4. Set `train = false`, run again to evaluate and write `output_layer.txt`.
