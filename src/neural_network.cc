@@ -1,19 +1,19 @@
 #include "neural_network.h"
 
+#include "file_io.h"
+
 #include <cmath>
+#include <cstddef>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-
-NeuralNetwork::NeuralNetwork() = default;
-
-NeuralNetwork::~NeuralNetwork() = default;
+#include <utility>
 
 NeuralNetwork::NeuralNetwork(const std::string& filename) {
   std::ifstream input(filename);
   int layer_size = 0;
   while (input >> layer_size) {
-    layers_.push_back(Layer(layer_size));
+    layers_.emplace_back(layer_size);
     ++layer_count_;
   }
   init_weights();
@@ -24,19 +24,16 @@ void NeuralNetwork::set_learn_coef(double learn_coef) {
 }
 
 void NeuralNetwork::load_input(const std::string& filename) {
-  std::ifstream input(filename);
+  const std::vector<double> flat = file_io::ReadAllDoubles(filename);
   const int neuron_count = layers_[0].size_;
-  std::vector<double> values(neuron_count);
-  int index = 0;
-  double value = 0.0;
-  while (input >> value) {
-    values[index] = value;
-    if (index == neuron_count - 1) {
-      index = 0;
-      inputs_.push_back(Layer(neuron_count, values));
-      continue;
-    }
-    ++index;
+  if (neuron_count <= 0) return;
+  const std::size_t count = flat.size() / static_cast<std::size_t>(neuron_count);
+  inputs_.reserve(inputs_.size() + count);
+  for (std::size_t i = 0; i < count; ++i) {
+    std::vector<double> chunk(
+        flat.begin() + static_cast<std::ptrdiff_t>(i * neuron_count),
+        flat.begin() + static_cast<std::ptrdiff_t>((i + 1) * neuron_count));
+    inputs_.emplace_back(neuron_count, std::move(chunk));
   }
 }
 
@@ -45,63 +42,67 @@ int NeuralNetwork::examples() const {
 }
 
 void NeuralNetwork::load_targets(const std::string& filename) {
-  std::ifstream input(filename);
+  const std::vector<double> flat = file_io::ReadAllDoubles(filename);
   const int neuron_count = layers_[layer_count_ - 1].size_;
-  std::vector<double> values(neuron_count);
-  int index = 0;
-  double value = 0.0;
-  while (input >> value) {
-    values[index] = value;
-    if (index == neuron_count - 1) {
-      index = 0;
-      targets_.push_back(Layer(neuron_count, values));
-      continue;
-    }
-    ++index;
+  if (neuron_count <= 0) return;
+  const std::size_t count = flat.size() / static_cast<std::size_t>(neuron_count);
+  targets_.reserve(targets_.size() + count);
+  for (std::size_t i = 0; i < count; ++i) {
+    std::vector<double> chunk(
+        flat.begin() + static_cast<std::ptrdiff_t>(i * neuron_count),
+        flat.begin() + static_cast<std::ptrdiff_t>((i + 1) * neuron_count));
+    targets_.emplace_back(neuron_count, std::move(chunk));
   }
 }
 
 void NeuralNetwork::sync_weights(const std::string& filename) {
-  std::ifstream input(filename);
-  double value = 0.0;
+  const std::vector<double> flat = file_io::ReadAllDoubles(filename);
+  std::size_t idx = 0;
   for (auto& weight_matrix : weights_) {
     for (int row = 0; row < weight_matrix.num_rows(); ++row) {
       for (int col = 0; col < weight_matrix.num_cols(); ++col) {
-        input >> value;
+        const double value = (idx < flat.size()) ? flat[idx] : 0.0;
         weight_matrix.set_element(row, col, value);
+        ++idx;
       }
     }
   }
 }
 
 void NeuralNetwork::train(int example_index) {
-  const Layer target = targets_[example_index];
+  const Layer& target = targets_[example_index];
   layers_[0] = inputs_[example_index];
   layer_calc();
 
-  const Layer final_output = layers_[layers_.size() - 1];
-  std::vector<Layer> errors(layers_.size() - 1);
-  errors[errors.size() - 1] = target - final_output;
+  const std::size_t layers_count = layers_.size();
+  std::vector<Layer> errors(layers_count - 1);
+  errors.back() = target - layers_.back();
 
   for (int i = static_cast<int>(errors.size()) - 2; i >= 0; --i) {
     /*
       NetMatrix(gradient, prev_layer) — внешнее произведение
     */
-    errors[i] = Layer(layers_[i + 1].size_,
-                      weights_[i + 1].transpose() * errors[i + 1].values_);
+    errors[i] = Layer(
+        layers_[i + 1].size_,
+        weights_[i + 1].transpose_multiply(errors[i + 1].values_));
   }
 
-  for (int i = static_cast<int>(layers_.size()) - 1; i > 0; --i) {
+  for (int i = static_cast<int>(layers_count) - 1; i > 0; --i) {
     /*
       This is the derivative of the activation function multiplied by the error.
       The activation function is the sigmoid (σ'(x) = σ(x)·(1−σ(x))).
     */
-    const Layer gradient =
-        (layers_[i] - 1.0) * (errors[i - 1] * layers_[i]) * learn_coef_;
+    const double scale = (errors[i - 1] * layers_[i]) * learn_coef_;
+    const int layer_size = layers_[i].size_;
+    std::vector<double> gradient(layer_size);
+    const std::vector<double>& layer_values = layers_[i].values_;
+    for (int j = 0; j < layer_size; ++j) {
+      gradient[j] = (layer_values[j] - 1.0) * scale;
+    }
     /*
-      W = W - gradient * prev_layer
+      W -= outer(gradient, prev_layer)
     */
-    weights_[i - 1] -= NetMatrix(gradient.values_, layers_[i - 1].values_);
+    weights_[i - 1].subtract_outer_product(gradient, layers_[i - 1].values_);
   }
 }
 
@@ -111,23 +112,29 @@ void NeuralNetwork::query(const std::string& /*filename*/) {
 }
 
 void NeuralNetwork::save_output(const std::string& filename) const {
-  std::ofstream output(filename);
-  const Layer& output_layer = layers_[layers_.size() - 1];
+  file_io::Writer writer(filename);
+  const Layer& output_layer = layers_.back();
   for (int i = 0; i < output_layer.size_; ++i) {
-    output << output_layer.values_[i] << '\n';
+    writer.append_double(output_layer.values_[i]);
+    writer.append_char('\n');
   }
 }
 
 void NeuralNetwork::save_weights(const std::string& filename) const {
-  std::ofstream output(filename);
+  file_io::Writer writer(filename);
   for (const auto& weight_matrix : weights_) {
-    for (int row = 0; row < weight_matrix.num_rows(); ++row) {
-      for (int col = 0; col < weight_matrix.num_cols(); ++col) {
-        output << weight_matrix.element(row, col) << std::setw(10);
+    const int rows = weight_matrix.num_rows();
+    const int cols = weight_matrix.num_cols();
+    for (int row = 0; row < rows; ++row) {
+      if (cols > 0) {
+        writer.append_double(weight_matrix.element(row, 0));
       }
-      output << '\n';
+      for (int col = 1; col < cols; ++col) {
+        writer.append_double_padded(weight_matrix.element(row, col), 10);
+      }
+      writer.append_char('\n');
     }
-    output << '\n';
+    writer.append_char('\n');
   }
 }
 
@@ -144,13 +151,13 @@ void NeuralNetwork::show_weights() const {
 }
 
 void NeuralNetwork::show_output() const {
-  const Layer& output_layer = layers_[layers_.size() - 1];
+  const Layer& output_layer = layers_.back();
   for (int i = 0; i < output_layer.size_; ++i) {
     std::cout << output_layer.values_[i] << '\n';
   }
 }
 
-double NeuralNetwork::sigmoid(double value) const {
+double NeuralNetwork::sigmoid(double value) {
   return 1.0 / (1.0 + std::exp(-value));
 }
 
@@ -160,23 +167,6 @@ std::vector<double> NeuralNetwork::activation_function(
     value = sigmoid(value);
   }
   return layer_values;
-}
-
-void NeuralNetwork::apply_bias(std::vector<double>& values) const {
-  for (double& value : values) {
-    int scale_count = 0;
-    double magnitude = std::fabs(value);
-    while (magnitude >= 1.0) {
-      magnitude /= 10.0;
-      ++scale_count;
-    }
-    if (value > 1.0) {
-      value /= 10.0 * scale_count;
-    }
-    if (value < -1.0) {
-      value /= 10.0 * scale_count;
-    }
-  }
 }
 
 void NeuralNetwork::init_weights() {
@@ -191,11 +181,4 @@ void NeuralNetwork::layer_calc() {
     layers_[i + 1].values_ =
         activation_function(weights_[i] * layers_[i].values_);
   }
-}
-
-NetMatrix NeuralNetwork::gradient_descent(const Layer& error,
-                                          const Layer& output,
-                                          const Layer& previous) const {
-  const Layer gradient = (output - 1.0) * (error * output) * learn_coef_;
-  return NetMatrix(gradient.values_, previous.values_);
 }

@@ -1,59 +1,58 @@
 #include "net_matrix.h"
 
+#include <cstddef>
 #include <cstdlib>
 #include <iostream>
-
-NetMatrix::NetMatrix() = default;
 
 NetMatrix NetMatrix::create_zero(int num_rows, int num_cols) {
   NetMatrix matrix;
   matrix.num_rows_ = num_rows;
   matrix.num_cols_ = num_cols;
-  matrix.matrix_.assign(num_rows, std::vector<double>(num_cols, 0.0));
+  matrix.data_.assign(static_cast<std::size_t>(num_rows) * num_cols, 0.0);
   return matrix;
 }
 
 NetMatrix::NetMatrix(int num_rows, int num_cols)
-    : num_rows_(num_rows), num_cols_(num_cols) {
-  matrix_.resize(num_rows_, std::vector<double>(num_cols_, 0.0));
+    : data_(static_cast<std::size_t>(num_rows) * num_cols),
+      num_rows_(num_rows),
+      num_cols_(num_cols) {
+  const double inv_rand_max = 1.0 / static_cast<double>(RAND_MAX);
   for (int i = 0; i < num_rows_; ++i) {
     for (int j = 0; j < num_cols_; ++j) {
-      matrix_[i][j] = static_cast<double>(std::rand()) / RAND_MAX;
-      matrix_[i][j] *= ((i + j) % 2 == 0) ? -1.0 : 1.0;
+      double value = static_cast<double>(std::rand()) * inv_rand_max;
+      if (((i + j) & 1) == 0) value = -value;
+      data_[static_cast<std::size_t>(i) * num_cols_ + j] = value;
     }
   }
 }
-
-NetMatrix::NetMatrix(const NetMatrix& other)
-    : matrix_(other.matrix_),
-      num_rows_(other.num_rows_),
-      num_cols_(other.num_cols_) {}
 
 NetMatrix::NetMatrix(const std::vector<double>& first,
                      const std::vector<double>& second)
-    : num_rows_(static_cast<int>(first.size())),
+    : data_(first.size() * second.size()),
+      num_rows_(static_cast<int>(first.size())),
       num_cols_(static_cast<int>(second.size())) {
-  matrix_.resize(num_rows_, std::vector<double>(num_cols_, 0.0));
   for (int i = 0; i < num_rows_; ++i) {
+    const double a = first[i];
+    double* row = &data_[static_cast<std::size_t>(i) * num_cols_];
     for (int j = 0; j < num_cols_; ++j) {
-      matrix_[i][j] = first[i] * second[j];
+      row[j] = a * second[j];
     }
   }
-}
-
-NetMatrix& NetMatrix::operator=(const NetMatrix& other) {
-  num_rows_ = other.num_rows_;
-  num_cols_ = other.num_cols_;
-  matrix_ = other.matrix_;
-  return *this;
 }
 
 NetMatrix NetMatrix::operator*(const NetMatrix& other) const {
   NetMatrix result = create_zero(num_rows_, other.num_cols_);
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < other.num_cols_; ++j) {
-      for (int k = 0; k < num_cols_; ++k) {
-        result.matrix_[i][j] += matrix_[i][k] * other.matrix_[k][j];
+  const int m = num_rows_;
+  const int k_max = num_cols_;
+  const int n = other.num_cols_;
+  for (int i = 0; i < m; ++i) {
+    double* out_row = &result.data_[static_cast<std::size_t>(i) * n];
+    const double* a_row = &data_[static_cast<std::size_t>(i) * k_max];
+    for (int k = 0; k < k_max; ++k) {
+      const double a = a_row[k];
+      const double* b_row = &other.data_[static_cast<std::size_t>(k) * n];
+      for (int j = 0; j < n; ++j) {
+        out_row[j] += a * b_row[j];
       }
     }
   }
@@ -62,20 +61,12 @@ NetMatrix NetMatrix::operator*(const NetMatrix& other) const {
 
 NetMatrix NetMatrix::operator*(double value) const {
   NetMatrix result = *this;
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      result.matrix_[i][j] *= value;
-    }
-  }
+  for (double& element : result.data_) element *= value;
   return result;
 }
 
 void NetMatrix::operator*=(double value) {
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      matrix_[i][j] *= value;
-    }
-  }
+  for (double& element : data_) element *= value;
 }
 
 NetMatrix NetMatrix::operator+(const NetMatrix& other) const {
@@ -83,31 +74,21 @@ NetMatrix NetMatrix::operator+(const NetMatrix& other) const {
     std::cerr << "Matrix dimensions do not match.\n";
   }
   NetMatrix result = *this;
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      result.matrix_[i][j] += other.matrix_[i][j];
-    }
-  }
+  const std::size_t n = data_.size();
+  for (std::size_t i = 0; i < n; ++i) result.data_[i] += other.data_[i];
   return result;
 }
 
 void NetMatrix::operator+=(double value) {
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      matrix_[i][j] += value;
-    }
-  }
+  for (double& element : data_) element += value;
 }
 
 void NetMatrix::operator+=(const NetMatrix& other) {
   if (other.num_rows_ != num_rows_ || other.num_cols_ != num_cols_) {
     std::cerr << "Matrix dimensions do not match.\n";
   }
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      matrix_[i][j] += other.matrix_[i][j];
-    }
-  }
+  const std::size_t n = data_.size();
+  for (std::size_t i = 0; i < n; ++i) data_[i] += other.data_[i];
 }
 
 NetMatrix NetMatrix::operator-(const NetMatrix& other) const {
@@ -115,11 +96,8 @@ NetMatrix NetMatrix::operator-(const NetMatrix& other) const {
     std::cerr << "Matrix dimensions do not match.\n";
   }
   NetMatrix result = create_zero(num_rows_, num_cols_);
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      result.matrix_[i][j] = matrix_[i][j] - other.matrix_[i][j];
-    }
-  }
+  const std::size_t n = data_.size();
+  for (std::size_t i = 0; i < n; ++i) result.data_[i] = data_[i] - other.data_[i];
   return result;
 }
 
@@ -127,53 +105,66 @@ void NetMatrix::operator-=(const NetMatrix& other) {
   if (other.num_rows_ != num_rows_ || other.num_cols_ != num_cols_) {
     std::cerr << "Matrix dimensions do not match.\n";
   }
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      matrix_[i][j] -= other.matrix_[i][j];
-    }
-  }
+  const std::size_t n = data_.size();
+  for (std::size_t i = 0; i < n; ++i) data_[i] -= other.data_[i];
 }
 
 void NetMatrix::operator-=(double value) {
-  for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      matrix_[i][j] -= value;
-    }
-  }
+  for (double& element : data_) element -= value;
 }
 
 NetMatrix NetMatrix::operator-(double value) const {
   NetMatrix result = create_zero(num_rows_, num_cols_);
+  const std::size_t n = data_.size();
+  for (std::size_t i = 0; i < n; ++i) result.data_[i] = data_[i] - value;
+  return result;
+}
+
+std::vector<double> NetMatrix::operator*(
+    const std::vector<double>& vector) const {
+  std::vector<double> result(num_rows_, 0.0);
   for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      result.matrix_[i][j] = matrix_[i][j] - value;
-    }
+    const double* row = &data_[static_cast<std::size_t>(i) * num_cols_];
+    double sum = 0.0;
+    for (int j = 0; j < num_cols_; ++j) sum += row[j] * vector[j];
+    result[i] = sum;
   }
   return result;
 }
 
-std::vector<double> NetMatrix::operator*(const std::vector<double>& vector) const {
-  std::vector<double> result(num_rows_, 0.0);
+std::vector<double> NetMatrix::transpose_multiply(
+    const std::vector<double>& vector) const {
+  std::vector<double> result(num_cols_, 0.0);
   for (int i = 0; i < num_rows_; ++i) {
-    for (int j = 0; j < num_cols_; ++j) {
-      result[i] += matrix_[i][j] * vector[j];
-    }
+    const double v = vector[i];
+    const double* row = &data_[static_cast<std::size_t>(i) * num_cols_];
+    for (int j = 0; j < num_cols_; ++j) result[j] += row[j] * v;
   }
   return result;
+}
+
+void NetMatrix::subtract_outer_product(const std::vector<double>& a,
+                                       const std::vector<double>& b) {
+  for (int i = 0; i < num_rows_; ++i) {
+    const double ai = a[i];
+    double* row = &data_[static_cast<std::size_t>(i) * num_cols_];
+    for (int j = 0; j < num_cols_; ++j) row[j] -= ai * b[j];
+  }
 }
 
 NetMatrix NetMatrix::transpose() const {
   NetMatrix result = create_zero(num_cols_, num_rows_);
   for (int i = 0; i < num_rows_; ++i) {
     for (int j = 0; j < num_cols_; ++j) {
-      result.matrix_[j][i] = matrix_[i][j];
+      result.data_[static_cast<std::size_t>(j) * num_rows_ + i] =
+          data_[static_cast<std::size_t>(i) * num_cols_ + j];
     }
   }
   return result;
 }
 
 void NetMatrix::set_element(int row, int col, double value) {
-  matrix_[row][col] = value;
+  data_[static_cast<std::size_t>(row) * num_cols_ + col] = value;
 }
 
 double NetMatrix::element(int row, int col) const {
@@ -181,22 +172,19 @@ double NetMatrix::element(int row, int col) const {
     std::cerr << "Index out of matrix range.\n";
     return 0.0;
   }
-  return matrix_[row][col];
+  return data_[static_cast<std::size_t>(row) * num_cols_ + col];
 }
 
 void NetMatrix::show() const {
-  if (matrix_.empty()) {
+  if (data_.empty()) {
     std::cout << "Matrix is empty.\n";
     return;
   }
   for (int i = 0; i < num_rows_; ++i) {
+    const double* row = &data_[static_cast<std::size_t>(i) * num_cols_];
     for (int j = 0; j < num_cols_; ++j) {
-      std::cout << matrix_[i][j] << ' ';
+      std::cout << row[j] << ' ';
     }
     std::cout << '\n';
   }
 }
-
-int NetMatrix::num_rows() const { return num_rows_; }
-
-int NetMatrix::num_cols() const { return num_cols_; }
