@@ -84,13 +84,23 @@ void NeuralNetwork::train(int example_index) {
   errors[errors.size() - 1] = target - final_output;
 
   for (int i = static_cast<int>(errors.size()) - 2; i >= 0; --i) {
+    /*
+      NetMatrix(gradient, prev_layer) — внешнее произведение
+    */
     errors[i] = Layer(layers_[i + 1].size_,
                       weights_[i + 1].transpose() * errors[i + 1].values_);
   }
 
   for (int i = static_cast<int>(layers_.size()) - 1; i > 0; --i) {
+    /*
+      This is the derivative of the activation function multiplied by the error.
+      The activation function is the sigmoid (σ'(x) = σ(x)·(1−σ(x))).
+    */
     const Layer gradient =
         (layers_[i] - 1.0) * (errors[i - 1] * layers_[i]) * learn_coef_;
+    /*
+      W = W - gradient * prev_layer
+    */
     weights_[i - 1] -= NetMatrix(gradient.values_, layers_[i - 1].values_);
   }
 }
