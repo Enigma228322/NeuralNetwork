@@ -261,5 +261,5 @@ __pycache__/
 *.pyc
 
 # clang build output
-NeuralNet1/neuralnet
-NeuralNet1/src/*.o
+neuralnet
+src/*.o
