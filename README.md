@@ -24,7 +24,7 @@ The sigmoid activation function maps values to the range (0, 1).
 
 ### Training (backpropagation)
 
-When training is enabled in `src/main.cc`, the network:
+When training is enabled via `--train`, the network:
 
 1. Runs forward pass for one training example.
 2. Computes output error: `target - output`.
@@ -32,6 +32,35 @@ When training is enabled in `src/main.cc`, the network:
 4. Updates weights with gradient descent: `weights -= learning_rate * gradient`.
 
 The learning rate is set via `set_learn_coef()`.
+
+#### Weight update derivation
+
+For a single output neuron with two inputs, the loss is:
+
+```
+E = ½·(O₁ − T₁)²
+```
+
+where `O₁ = sigmoid(I₁·W₁₁ + I₂·W₂₁)`. Differentiating with respect to `W₁₁`:
+
+```
+∂E/∂W₁₁ = (O₁ − T₁) · O₁·(1 − O₁) · I₁
+```
+
+The gradient descent update becomes:
+
+```
+W₁₁ ← W₁₁ − lr · (O₁ − T₁) · O₁·(1 − O₁) · I₁
+```
+
+In code (`neural_network.cc`, `train()`), `errors = target − output = T − O`, so:
+
+```cpp
+gradient = (O − 1) * (T − O) * O * lr   // = O·(1−O)·(O−T)·lr
+weights  -= gradient ⊗ prev_layer        // equivalent to the formula above
+```
+
+Using `½·(O−T)²` as the loss eliminates the factor of 2 that would appear with `(O−T)²`; the result is numerically equivalent — the constant is absorbed into the learning rate.
 
 ### Inference (query mode)
 
@@ -105,7 +134,7 @@ From the repository root:
 
 ```bash
 make
-./neuralnet
+./neuralnet --inference
 ```
 
 Or run in one step:
@@ -113,6 +142,20 @@ Or run in one step:
 ```bash
 make run
 ```
+
+### Command-line options
+
+```bash
+./neuralnet --inference          # run inference (default)
+./neuralnet --train              # train with default 1000 epochs
+./neuralnet --train --epochs 10000
+```
+
+| Option | Description |
+|--------|-------------|
+| `--inference` | Load weights, run forward pass on all inputs, print and save output (default) |
+| `--train` | Train the network and save updated weights to `weights.txt` |
+| `--epochs N` | Number of training iterations (default: `1000`; only used with `--train`) |
 
 Manual build:
 
@@ -129,21 +172,12 @@ make clean
 
 Run the binary from the repository root so relative paths to data files resolve correctly.
 
-## Train vs Query
+## Example Workflow
 
-In `src/main.cc`, toggle the `train` flag:
-
-```cpp
-const bool train = false;  // query mode (default)
-// const bool train = true;  // train for 1000 iterations, then save weights
-```
-
-- **`train = false`** — load weights from `weights.txt`, run inference on all inputs, print and save output.
-- **`train = true`** — run 1000 training steps cycling through examples, then overwrite `weights.txt`.
-
-Adjust `set_learn_coef(2.0)` and the training loop count as needed.
-
-## Class Overview
+1. Edit `Nodes.txt` to define network topology.
+2. Prepare `input_layer.txt` and `targets.txt` with matching example counts.
+3. Train: `./neuralnet --train --epochs 10000`
+4. Evaluate: `./neuralnet --inference`
 
 | Class | Role |
 |-------|------|
@@ -164,9 +198,4 @@ The codebase follows Google C++ conventions:
 - Declarations in `include/`, implementations in `src/`
 - `const` correctness and explicit constructors where appropriate
 
-## Example Workflow
-
-1. Edit `Nodes.txt` to define network topology.
-2. Prepare `input_layer.txt` and `targets.txt` with matching example counts.
-3. Set `train = true` in `src/main.cc`, run `make run` to train and save weights.
-4. Set `train = false`, run again to evaluate and write `output_layer.txt`.
+## Class Overview
