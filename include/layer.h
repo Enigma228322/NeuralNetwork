@@ -5,12 +5,9 @@
 
 class Layer {
  public:
-  Layer();
+  Layer() = default;
   explicit Layer(int size);
-  Layer(int size, const std::vector<double>& values);
-  Layer(const Layer& other);
-
-  Layer& operator=(const Layer& other);
+  Layer(int size, std::vector<double> values);
 
   Layer operator-(const Layer& other) const;
   Layer operator-(double value) const;

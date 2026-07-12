@@ -8,8 +8,8 @@
 
 class NeuralNetwork : public NeuralNet {
  public:
-  NeuralNetwork();
-  ~NeuralNetwork() override;
+  NeuralNetwork() = default;
+  ~NeuralNetwork() override = default;
 
   explicit NeuralNetwork(const std::string& filename);
 
@@ -29,14 +29,11 @@ class NeuralNetwork : public NeuralNet {
   int query_mode_ = 0;
 
  private:
-  double sigmoid(double value) const;
+  static double sigmoid(double value);
   std::vector<double> activation_function(
       std::vector<double> layer_values) override;
-  void apply_bias(std::vector<double>& values) const;
   void init_weights() override;
   void layer_calc();
-  NetMatrix gradient_descent(const Layer& error, const Layer& output,
-                             const Layer& previous) const;
 
   double learn_coef_ = 0.0;
   std::vector<NetMatrix> weights_;

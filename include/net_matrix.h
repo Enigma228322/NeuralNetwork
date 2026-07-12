@@ -5,14 +5,11 @@
 
 class NetMatrix {
  public:
-  NetMatrix();
+  NetMatrix() = default;
   static NetMatrix create_zero(int num_rows, int num_cols);
 
   NetMatrix(int num_rows, int num_cols);
-  NetMatrix(const NetMatrix& other);
   NetMatrix(const std::vector<double>& first, const std::vector<double>& second);
-
-  NetMatrix& operator=(const NetMatrix& other);
 
   NetMatrix operator*(const NetMatrix& other) const;
   NetMatrix operator*(double value) const;
@@ -28,6 +25,10 @@ class NetMatrix {
   NetMatrix operator-(double value) const;
 
   std::vector<double> operator*(const std::vector<double>& vector) const;
+  std::vector<double> transpose_multiply(
+      const std::vector<double>& vector) const;
+  void subtract_outer_product(const std::vector<double>& a,
+                              const std::vector<double>& b);
 
   NetMatrix transpose() const;
 
@@ -35,11 +36,11 @@ class NetMatrix {
   double element(int row, int col) const;
   void show() const;
 
-  int num_rows() const;
-  int num_cols() const;
+  int num_rows() const { return num_rows_; }
+  int num_cols() const { return num_cols_; }
 
  private:
-  std::vector<std::vector<double>> matrix_;
+  std::vector<double> data_;
   int num_rows_ = 0;
   int num_cols_ = 0;
 };

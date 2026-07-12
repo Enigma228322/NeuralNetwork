@@ -1,29 +1,18 @@
 #include "layer.h"
 
-Layer::Layer() = default;
+#include <utility>
 
 Layer::Layer(int size) : size_(size) {}
 
-Layer::Layer(int size, const std::vector<double>& values)
-    : values_(values), size_(size) {}
-
-Layer::Layer(const Layer& other) : values_(other.values_), size_(other.size_) {}
-
-Layer& Layer::operator=(const Layer& other) {
-  size_ = other.size_;
-  values_.resize(size_);
-  for (int i = 0; i < size_; ++i) {
-    values_[i] = other.values_[i];
-  }
-  return *this;
-}
+Layer::Layer(int size, std::vector<double> values)
+    : values_(std::move(values)), size_(size) {}
 
 Layer Layer::operator-(const Layer& other) const {
   std::vector<double> result(size_);
   for (int i = 0; i < size_; ++i) {
     result[i] = values_[i] - other.values_[i];
   }
-  return Layer(size_, result);
+  return Layer(size_, std::move(result));
 }
 
 Layer Layer::operator-(double value) const {
@@ -31,7 +20,7 @@ Layer Layer::operator-(double value) const {
   for (int i = 0; i < size_; ++i) {
     result[i] = values_[i] - value;
   }
-  return Layer(size_, result);
+  return Layer(size_, std::move(result));
 }
 
 double Layer::operator*(const Layer& other) const {
@@ -47,7 +36,7 @@ Layer Layer::operator*(double value) const {
   for (int i = 0; i < size_; ++i) {
     result[i] = values_[i] * value;
   }
-  return Layer(size_, result);
+  return Layer(size_, std::move(result));
 }
 
 double Layer::sum() const {
